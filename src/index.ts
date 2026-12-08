@@ -33,6 +33,7 @@ export type {
   VoiceWaitOptions,
   TTSCreateParams,
   TTSJob,
+  TTSEngineCatalog,
   TTSDeliveryMode,
   TTSTimestampType,
   TTSGenerationParams,
