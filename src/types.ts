@@ -192,7 +192,7 @@ export interface TTSCreateParams {
 
 /** `GET /api/v1/voice/tts-engines`: the engines available now. */
 export interface TTSEngineCatalog {
-  /** Engine used when a request names none. */
+  /** Engine to preselect in a picker; a request naming no engine still renders each voice on its own engine. */
   default_engine: string | null;
   engines: Array<{
     id: string;
