@@ -178,6 +178,31 @@ export interface TTSCreateParams {
   language?: string;
   /** Advanced directing controls (delivery mode, timestamps, normalization). */
   generationParams?: TTSGenerationParams;
+  /**
+   * Engine id from `voice.listTtsEngines()` ("audiosonic", "gemini_tts",
+   * "openai_tts"). Omit to use the voice's own engine. A voice the engine
+   * cannot speak with is a 422.
+   */
+  engine?: string;
+  /** Delivery note (at most 500 characters) for engines that list a `style` param; ignored on the others. */
+  style?: string;
+  /** Tone in your own words (at most 1,000 characters) for engines that list an `instructions` param; ignored on the others. */
+  instructions?: string;
+}
+
+/** `GET /api/v1/voice/tts-engines`: the engines available now. */
+export interface TTSEngineCatalog {
+  /** Engine used when a request names none. */
+  default_engine: string | null;
+  engines: Array<{
+    id: string;
+    label: string;
+    description: string;
+    languages: string[];
+    max_chars_per_request: number;
+    multi_speaker: boolean;
+    params: Array<Record<string, any>>;
+  }>;
 }
 
 // Voice Design Types

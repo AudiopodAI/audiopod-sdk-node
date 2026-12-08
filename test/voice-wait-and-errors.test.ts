@@ -144,3 +144,38 @@ test('402 with a plain string detail', () => {
       err instanceof InsufficientBalanceError && err.message.startsWith('Not enough credits. API-key requests')
   );
 });
+
+// WEB-1388: engine choice reaches the wire; unset engine fields stay off it.
+test('speak sends engine, style and instructions only when set', async () => {
+  const forms: any[] = [];
+  const voice = new Voice({
+    postForm: async (_endpoint: string, fields: any) => {
+      forms.push(fields);
+      return { job_id: 1 };
+    },
+  } as any);
+  await voice.speak({ voiceId: 7, text: 'hi', engine: 'gemini_tts', style: 'warm' });
+  await voice.speak({ voiceId: 7, text: 'hi' });
+  assert.equal(forms[0].engine, 'gemini_tts');
+  assert.equal(forms[0].style, 'warm');
+  assert.equal(forms[0].instructions, undefined);
+  assert.equal(forms[1].engine, undefined);
+});
+
+test('listTtsEngines and list({ engine }) hit the right endpoints', async () => {
+  const calls: any[] = [];
+  const voice = new Voice({
+    get: async (endpoint: string, params?: any) => {
+      calls.push([endpoint, params]);
+      return {};
+    },
+  } as any);
+  await voice.listTtsEngines();
+  await voice.list({ engine: 'openai_tts' });
+  await voice.list();
+  assert.deepEqual(calls, [
+    ['/api/v1/voice/tts-engines', undefined],
+    ['/api/v1/voice/voice-profiles', { engine: 'openai_tts' }],
+    ['/api/v1/voice/voice-profiles', undefined],
+  ]);
+});

@@ -8,6 +8,7 @@ import type {
   VoiceCreateParams,
   TTSCreateParams,
   TTSJob,
+  TTSEngineCatalog,
   VoiceDesignParams,
   VoiceDesignResponse,
   VoiceDesignPublishParams,
@@ -24,10 +25,21 @@ export class Voice {
   constructor(private client: AudioPod) {}
 
   /**
-   * List all voices
+   * List all voices. Pass `engine` (an id from `listTtsEngines()`) to keep
+   * only the voices that engine can speak with.
    */
-  async list(): Promise<VoiceType[]> {
-    return this.client.get('/api/v1/voice/voice-profiles');
+  async list(params: { engine?: string } = {}): Promise<VoiceType[]> {
+    return this.client.get(
+      '/api/v1/voice/voice-profiles',
+      params.engine ? { engine: params.engine } : undefined
+    );
+  }
+
+  /**
+   * List the text-to-speech engines available now (public, no auth needed).
+   */
+  async listTtsEngines(): Promise<TTSEngineCatalog> {
+    return this.client.get('/api/v1/voice/tts-engines');
   }
 
   /**
@@ -151,6 +163,9 @@ export class Voice {
       generation_params: params.generationParams
         ? JSON.stringify(params.generationParams)
         : undefined,
+      engine: params.engine,
+      style: params.style,
+      instructions: params.instructions,
     });
   }
 
