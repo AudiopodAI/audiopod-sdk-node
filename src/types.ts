@@ -265,7 +265,7 @@ export type MusicTask =
 
 export type AudioFormat = "wav" | "mp3" | "flac" | "ogg";
 export type InferMethod = "ode" | "sde";
-export type ModelVersion = "audiomusic-v2" | "audiomusic-v1.5";
+export type ModelVersion = "audiomusic-v2";
 /**
  * @deprecated Every plan now gets the highest-quality music model at the
  * standard rate, so there is nothing to choose. Kept so existing code that
