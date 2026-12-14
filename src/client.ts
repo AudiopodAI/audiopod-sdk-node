@@ -4,9 +4,12 @@
  * Clean, minimal, ergonomic API design.
  */
 
-import axios, { AxiosInstance, AxiosError } from "axios";
+import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from "axios";
 import FormData from "form-data";
+import { randomUUID } from "crypto";
 import * as fs from "fs";
+import * as http from "http";
+import * as https from "https";
 import * as path from "path";
 import {
   AuthenticationError,
@@ -14,6 +17,15 @@ import {
   RateLimitError,
   InsufficientBalanceError,
 } from "./errors";
+import {
+  DEFAULT_CONNECT_TIMEOUT,
+  RETRY_DELAYS_MS,
+  RETRY_STATUSES,
+  isRetryableRequest,
+  retryDelayMs,
+  sleep,
+  withConnectTimeout,
+} from "./http";
 
 // Services
 import { Transcription } from "./resources/transcription";
@@ -29,7 +41,7 @@ import { Midi } from "./resources/midi";
 import { Podcast } from "./resources/podcast";
 import { Reader } from "./resources/reader";
 
-const VERSION = "2.13.0";
+const VERSION = "2.14.0";
 const DEFAULT_BASE_URL = "https://api.audiopod.ai";
 const DEFAULT_TIMEOUT = 60000;
 
@@ -64,9 +76,15 @@ export interface AudioPodOptions {
   apiKey?: string;
   /** Base URL for the API (default: https://api.audiopod.ai) */
   baseUrl?: string;
-  /** Request timeout in milliseconds (default: 60000) */
+  /** Read timeout in milliseconds: how long to wait for the response (default: 60000) */
   timeout?: number;
-  /** Maximum retries for failed requests (default: 2) */
+  /** How long to wait for the connection to open, in milliseconds (default: 10000) */
+  connectTimeout?: number;
+  /**
+   * Maximum retries for connection errors, timeouts and 502/503/504 (default
+   * and most: 2). GETs are always retried; POSTs only on routes that dedupe on
+   * their `Idempotency-Key`, so a retry never starts a second job.
+   */
   maxRetries?: number;
 }
 
@@ -74,6 +92,9 @@ export default class AudioPod {
   private _axios: AxiosInstance;
   private _apiKey: string;
   private _baseUrl: string;
+  private _maxRetries: number;
+  /** @internal Back-off sleep; tests replace it. */
+  _sleep: (ms: number) => Promise<unknown> = sleep;
 
   /** Speech-to-text transcription */
   readonly transcription: Transcription;
@@ -114,10 +135,14 @@ export default class AudioPod {
     }
 
     this._baseUrl = options.baseUrl || DEFAULT_BASE_URL;
+    this._maxRetries = Math.min(options.maxRetries ?? RETRY_DELAYS_MS.length, RETRY_DELAYS_MS.length);
+    const connectTimeout = options.connectTimeout ?? DEFAULT_CONNECT_TIMEOUT;
 
     this._axios = axios.create({
       baseURL: this._baseUrl,
       timeout: options.timeout || DEFAULT_TIMEOUT,
+      httpAgent: withConnectTimeout(new http.Agent(), connectTimeout),
+      httpsAgent: withConnectTimeout(new https.Agent(), connectTimeout),
       headers: {
         Authorization: `Bearer ${this._apiKey}`,
         "X-API-Key": this._apiKey,
@@ -127,10 +152,19 @@ export default class AudioPod {
       },
     });
 
-    // Error interceptor
+    // One Idempotency-Key per POST, kept on the config so every retry of
+    // that call reuses it and the server returns the original job.
+    this._axios.interceptors.request.use((config) => {
+      if (config.method?.toLowerCase() === "post" && !config.headers.has("Idempotency-Key")) {
+        config.headers.set("Idempotency-Key", randomUUID());
+      }
+      return config;
+    });
+
+    // Retry transient failures where a resend is safe, then map errors
     this._axios.interceptors.response.use(
       (response) => response,
-      (error: AxiosError) => this._handleError(error)
+      (error: AxiosError) => this._retryOrThrow(error)
     );
 
     // Initialize services
@@ -146,6 +180,28 @@ export default class AudioPod {
     this.midi = new Midi(this);
     this.podcast = new Podcast(this);
     this.reader = new Reader(this);
+  }
+
+  /** @internal Resend a request that failed transiently, if that is safe. */
+  async _retryOrThrow(error: AxiosError): Promise<any> {
+    const config = error.config as (InternalAxiosRequestConfig & { _apRetries?: number }) | undefined;
+    const status = error.response?.status;
+    const transient =
+      status === undefined ? error.code !== "ERR_CANCELED" : RETRY_STATUSES.includes(status);
+    const attempt = (config?._apRetries ?? 0) + 1;
+    if (
+      config &&
+      transient &&
+      attempt <= this._maxRetries &&
+      // A multipart body is a stream that was used up by the first attempt.
+      !(config.data instanceof FormData) &&
+      isRetryableRequest(config.method, config.url)
+    ) {
+      config._apRetries = attempt;
+      await this._sleep(retryDelayMs(attempt));
+      return this._axios.request(config);
+    }
+    return this._handleError(error);
   }
 
   /** @internal Map an HTTP error to an SDK error with an actionable message. */

@@ -8,6 +8,7 @@
  */
 
 import type AudioPod from '../client';
+import { pollDelayMs } from '../http';
 
 const BASE = '/api/v1/audiobook';
 
@@ -707,7 +708,7 @@ export class Audiobook {
       const status = await this.autoDirectionStatus(projectId, job.job_id);
       const state = (status.status || '').toUpperCase();
       if (state === 'COMPLETED' || state === 'FAILED' || state === 'CANCELED') return status;
-      await new Promise((r) => setTimeout(r, interval));
+      await new Promise((r) => setTimeout(r, pollDelayMs(status, interval)));
     }
     throw new Error(`Auto direction did not finish within ${timeout}ms (job ${job.job_id})`);
   }
@@ -792,7 +793,7 @@ export class Audiobook {
       const p = await this.narrationProgress(projectId);
       const total = p.total_chapters ?? 0;
       if (total && (p.completed_chapters ?? 0) + (p.failed_chapters ?? 0) >= total) return p;
-      await sleep(interval);
+      await sleep(pollDelayMs(p, interval));
     }
     throw new Error(`Narration for ${projectId} did not finish in time`);
   }
@@ -831,7 +832,7 @@ export class Audiobook {
       const status = String(s.status ?? '').toUpperCase();
       if (['COMPLETED', 'SUCCESS', 'DONE'].includes(status)) return s;
       if (['FAILED', 'ERROR'].includes(status)) throw new Error(`Export ${jobId} failed: ${JSON.stringify(s)}`);
-      await sleep(interval);
+      await sleep(pollDelayMs(s, interval));
     }
     throw new Error(`Export ${jobId} did not finish in time`);
   }
@@ -900,7 +901,7 @@ export class Audiobook {
         throw new Error(`Manuscript for ${projectId} failed to parse (project status: failed)`);
       }
       if (project.parsing_completed_at || PARSED_STATUSES.includes(status)) return project;
-      await sleep(interval);
+      await sleep(pollDelayMs(project, interval));
     }
     throw new Error(
       `Manuscript for ${projectId} did not parse in time ` +

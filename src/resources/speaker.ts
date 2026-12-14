@@ -3,6 +3,7 @@
  */
 
 import type AudioPod from '../client';
+import { pollDelayMs } from '../http';
 import type { SpeakerDiarizeParams, SpeakerJob, PaginationParams } from '../types';
 
 const POLL_INTERVAL = 3000;
@@ -90,7 +91,7 @@ export class Speaker {
         throw new Error(`Speaker processing failed: ${job.error_message || 'Unknown error'}`);
       }
 
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, POLL_INTERVAL)));
     }
 
     throw new Error(`Speaker processing timed out after ${timeout / 1000}s`);

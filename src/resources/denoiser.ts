@@ -3,6 +3,7 @@
  */
 
 import type AudioPod from '../client';
+import { pollDelayMs } from '../http';
 import type { DenoiseParams, DenoiseJob, PaginationParams } from '../types';
 
 const POLL_INTERVAL = 3000;
@@ -89,7 +90,7 @@ export class Denoiser {
         throw new Error(`Denoising failed: ${job.error_message || 'Unknown error'}`);
       }
 
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, POLL_INTERVAL)));
     }
 
     throw new Error(`Denoising timed out after ${timeout / 1000}s`);

@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.14.0 — 2026-12-14
+
+### Changed — safer requests and polling (PLAT-4805)
+
+- Separate timeouts: `connectTimeout` (new, default 10 s) for opening the
+  connection; `timeout` (default 60 s) is now the read timeout.
+- Every POST now carries an `Idempotency-Key` header (a UUID4 per call, reused
+  on that call's retries). Music submits (`create`, `generate`, `simple`,
+  `cover`, `reference`, `extractStem`, `compose`, `recordScore`, `generateV3`,
+  `reviseScore`) take `idempotencyKey` to pass your own, so a retry after a lost response returns the original job instead
+  of charging for a second one.
+- Retries (new; `maxRetries` was accepted but unused): connection errors,
+  timeouts and 502/503/504 are retried at most twice (about 1 s, then 3 s,
+  with jitter). GETs always; JSON POSTs only on routes that dedupe on the key
+  (music today); uploads never. A 4xx is never retried. `maxRetries: 0` turns
+  retries off.
+- Wait helpers sleep the server's `poll_after_seconds` when the status response
+  has it, else the old interval; the music waits keep polling through a
+  network blip or 502/503/504 instead of failing. `MusicJob` and `MusicV3Job`
+  gain optional `poll_after_seconds` and `estimated_completion_at`.
+
+### Fixed
+
+- `stems.get(id)` called `GET /api/v1/stem-extraction/jobs/{id}`, which the
+  API does not serve; it now uses the status route (same as `stems.status`).
+
+### Deprecated
+
+- `client.video` called `/api/v2/video`, which the API does not serve, so every
+  call 404ed. Its methods now reject with an `AudioPodError` saying so.
+
 ## 2.13.0 — 2026-12-09
 
 ### Added — TTS engine choice (WEB-1388)
