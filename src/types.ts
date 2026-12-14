@@ -341,6 +341,12 @@ export interface MusicCreateParams {
    * model at the standard rate. Still accepted for compatibility; only sent when set.
    */
   quality?: MusicQuality;
+  /**
+   * Sent as the `Idempotency-Key` header (max 200 chars). Omit it and the SDK
+   * generates one per call; a retry of the same call reuses it, so it never
+   * starts (or charges for) a second job.
+   */
+  idempotencyKey?: string;
 }
 
 export interface MusicSimpleParams {
@@ -361,6 +367,12 @@ export interface MusicSimpleParams {
    * model at the standard rate. Still accepted for compatibility; only sent when set.
    */
   quality?: MusicQuality;
+  /**
+   * Sent as the `Idempotency-Key` header (max 200 chars). Omit it and the SDK
+   * generates one per call; a retry of the same call reuses it, so it never
+   * starts (or charges for) a second job.
+   */
+  idempotencyKey?: string;
 }
 
 export interface MusicCoverParams {
@@ -383,6 +395,12 @@ export interface MusicCoverParams {
    * model at the standard rate. Still accepted for compatibility; only sent when set.
    */
   quality?: MusicQuality;
+  /**
+   * Sent as the `Idempotency-Key` header (max 200 chars). Omit it and the SDK
+   * generates one per call; a retry of the same call reuses it, so it never
+   * starts (or charges for) a second job.
+   */
+  idempotencyKey?: string;
 }
 
 export interface MusicReferenceParams {
@@ -405,6 +423,12 @@ export interface MusicReferenceParams {
    * model at the standard rate. Still accepted for compatibility; only sent when set.
    */
   quality?: MusicQuality;
+  /**
+   * Sent as the `Idempotency-Key` header (max 200 chars). Omit it and the SDK
+   * generates one per call; a retry of the same call reuses it, so it never
+   * starts (or charges for) a second job.
+   */
+  idempotencyKey?: string;
 }
 
 export interface MusicAnalyzeParams {
@@ -436,6 +460,12 @@ export interface MusicExtractStemParams {
   trackName: string;
   /** Custom display name */
   displayName?: string;
+  /**
+   * Sent as the `Idempotency-Key` header (max 200 chars). Omit it and the SDK
+   * generates one per call; a retry of the same call reuses it, so it never
+   * starts (or charges for) a second job.
+   */
+  idempotencyKey?: string;
 }
 
 export interface MusicVariation {
@@ -472,6 +502,10 @@ export interface MusicJob {
   created_at?: string;
   updated_at?: string;
   completed_at?: string;
+  /** Seconds to wait before polling again, when the server suggests it. */
+  poll_after_seconds?: number | null;
+  /** When the server expects the job to finish (ISO 8601), if it knows. */
+  estimated_completion_at?: string | null;
 }
 
 // Score-first music — AudioMusic v3
@@ -521,6 +555,12 @@ export interface MusicV3ComposeParams {
   targetSeconds?: number;
   /** With `description`: ISO 639-1 code to write the lyrics in. Defaults to the description's language, else English. */
   language?: string;
+  /**
+   * Sent as the `Idempotency-Key` header (max 200 chars). Omit it and the SDK
+   * generates one per call; a retry of the same call reuses it, so it never
+   * starts (or charges for) a second job.
+   */
+  idempotencyKey?: string;
 }
 
 /** Params for `music.reviseScore()` → `POST /api/v1/music/v3/revise`. */
@@ -564,6 +604,12 @@ export interface MusicV3RecordParams {
   displayName?: string;
   /** Permit the score to change the source's tempo (off by default on the server). */
   allowTempoChange?: boolean;
+  /**
+   * Sent as the `Idempotency-Key` header (max 200 chars). Omit it and the SDK
+   * generates one per call; a retry of the same call reuses it, so it never
+   * starts (or charges for) a second job.
+   */
+  idempotencyKey?: string;
 }
 
 /** Params for `music.generateV3()` → `POST /api/v1/music/v3/generate` (score + audio). */
@@ -577,6 +623,12 @@ export interface MusicV3GenerateParams {
   seed?: number;
   cfgScale?: number;
   displayName?: string;
+  /**
+   * Sent as the `Idempotency-Key` header (max 200 chars). Omit it and the SDK
+   * generates one per call; a retry of the same call reuses it, so it never
+   * starts (or charges for) a second job.
+   */
+  idempotencyKey?: string;
 }
 
 export interface MusicV3ListParams {
@@ -668,6 +720,10 @@ export interface MusicV3Job {
   note?: string | null;
   created_at?: string | null;
   completed_at?: string | null;
+  /** Seconds to wait before polling again, when the server suggests it. */
+  poll_after_seconds?: number | null;
+  /** When the server expects the job to finish (ISO 8601), if it knows. */
+  estimated_completion_at?: string | null;
 }
 
 export interface MusicV3Availability {

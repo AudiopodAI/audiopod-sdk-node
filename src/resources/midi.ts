@@ -13,6 +13,7 @@
  */
 
 import type AudioPod from "../client";
+import { pollDelayMs } from "../http";
 import type {
   MidiConvertParams,
   MidiFromStemsParams,
@@ -163,7 +164,7 @@ export class Midi {
         );
       }
 
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, POLL_INTERVAL)));
     }
 
     throw new Error(

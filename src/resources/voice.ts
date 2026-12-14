@@ -3,6 +3,7 @@
  */
 
 import type AudioPod from '../client';
+import { pollDelayMs } from '../http';
 import type {
   Voice as VoiceType,
   VoiceCreateParams,
@@ -123,7 +124,7 @@ export class Voice {
             'check it with client.voice.get(id) or call client.voice.waitForReady(id, { timeout }).'
         );
       }
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(current, pollInterval)));
       current = await this.get(voiceId);
     }
   }
@@ -194,7 +195,7 @@ export class Voice {
         throw new Error(`TTS generation failed: ${job.error_message || 'Unknown error'}`);
       }
 
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, POLL_INTERVAL)));
     }
 
     throw new Error(`TTS generation timed out after ${timeout / 1000}s`);

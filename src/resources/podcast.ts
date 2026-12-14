@@ -9,6 +9,7 @@
  */
 
 import type AudioPod from "../client";
+import { pollDelayMs } from "../http";
 import type {
   PodcastProjectCreateParams,
   PodcastProjectUpdateParams,
@@ -266,7 +267,7 @@ export class Podcast {
           `Podcast audio generation failed: ${progress.error_message || "Unknown error"}`
         );
       }
-      await sleep(interval);
+      await sleep(pollDelayMs(progress, interval));
     }
     throw new Error(
       `Podcast audio generation for ${projectId} did not finish in time`

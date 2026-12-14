@@ -4,6 +4,7 @@
  */
 
 import type AudioPod from "../client";
+import { pollDelayMs } from "../http";
 import type {
   ReaderEstimateParams,
   ReaderGenerateParams,
@@ -121,7 +122,7 @@ export class Reader {
         );
       }
 
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, POLL_INTERVAL)));
     }
 
     throw new Error(`Audio reader job timed out after ${timeout / 1000}s`);

@@ -5,6 +5,7 @@
  */
 
 import type AudioPod from "../client";
+import { pollDelayMs } from "../http";
 import type {
   StemExtractionParams,
   StemExtractionJob,
@@ -198,10 +199,11 @@ export class StemExtraction {
   }
 
   /**
-   * Get a stem extraction job by ID
+   * Get a stem extraction job by ID. Same as `status()`: the API has no
+   * `GET /stem-extraction/jobs/{id}` (it 404ed before PLAT-4805).
    */
   async get(jobId: number): Promise<StemExtractionJob> {
-    return this.client.get(`/api/v1/stem-extraction/jobs/${jobId}`);
+    return this.status(jobId);
   }
 
   /**
@@ -264,7 +266,7 @@ export class StemExtraction {
         );
       }
 
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, POLL_INTERVAL)));
     }
 
     throw new Error(`Stem extraction timed out after ${timeout / 1000}s`);

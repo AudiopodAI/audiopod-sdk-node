@@ -27,6 +27,7 @@ import type {
   MusicV3WaitOptions,
 } from '../types';
 import { AudioPodError, ValidationError } from '../errors';
+import { isTransient, pollDelayMs } from '../http';
 
 const POLL_INTERVAL = 5000;
 const DEFAULT_TIMEOUT = 600000; // 10 minutes
@@ -49,6 +50,19 @@ function compact(obj: Record<string, unknown>): Record<string, unknown> {
     if (v !== undefined && v !== null) out[k] = v;
   }
   return out;
+}
+
+/**
+ * Request options carrying the caller's `Idempotency-Key`; undefined lets the
+ * client generate one.
+ */
+function keyOptions(idempotencyKey?: string): { headers: Record<string, string> } | undefined {
+  if (idempotencyKey === undefined) return undefined;
+  const key = idempotencyKey.trim();
+  if (!key || key.length > MAX_IDEMPOTENCY_KEY_CHARS) {
+    throw new ValidationError(`idempotencyKey must be 1-${MAX_IDEMPOTENCY_KEY_CHARS} characters.`);
+  }
+  return { headers: { 'Idempotency-Key': key } };
 }
 
 export class Music {
@@ -103,7 +117,7 @@ export class Music {
       generate_lrc: params.generateLrc,
       thumbnail_url: params.thumbnailUrl,
       quality: params.quality,
-    });
+    }, keyOptions(params.idempotencyKey));
   }
 
   /**
@@ -147,7 +161,7 @@ export class Music {
       audio_duration: params.duration,
       format: params.format,
       quality: params.quality,
-    });
+    }, keyOptions(params.idempotencyKey));
   }
 
   /**
@@ -173,7 +187,7 @@ export class Music {
       audio_duration: params.duration,
       format: params.format,
       quality: params.quality,
-    });
+    }, keyOptions(params.idempotencyKey));
   }
 
   /**
@@ -199,7 +213,7 @@ export class Music {
       audio_duration: params.duration,
       format: params.format,
       quality: params.quality,
-    });
+    }, keyOptions(params.idempotencyKey));
   }
 
   /**
@@ -239,7 +253,7 @@ export class Music {
       src_audio_url: params.srcAudioUrl,
       track_name: params.trackName,
       display_name: params.displayName,
-    });
+    }, keyOptions(params.idempotencyKey));
   }
 
   /**
@@ -275,17 +289,22 @@ export class Music {
     const startTime = Date.now();
 
     while (Date.now() - startTime < timeout) {
-      const job = await this.get(jobId);
+      let job: MusicJob | undefined;
+      try {
+        job = await this.get(jobId);
+      } catch (err) {
+        if (!isTransient(err)) throw err; // a lost poll is not a failed job
+      }
 
-      if (job.status === 'COMPLETED') {
+      if (job?.status === 'COMPLETED') {
         return job;
       }
 
-      if (job.status === 'FAILED') {
+      if (job?.status === 'FAILED') {
         throw new Error(`Music generation failed: ${job.error_message || 'Unknown error'}`);
       }
 
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, POLL_INTERVAL)));
     }
 
     throw new Error(`Music generation timed out after ${timeout / 1000}s`);
@@ -383,6 +402,7 @@ export class Music {
         target_seconds: params.targetSeconds,
         language: params.language,
       }),
+      keyOptions(params.idempotencyKey),
     );
   }
 
@@ -422,14 +442,7 @@ export class Music {
       }
       bars = { start, end };
     }
-    let headers: Record<string, string> | undefined;
-    if (params.idempotencyKey !== undefined) {
-      const key = params.idempotencyKey.trim();
-      if (!key || key.length > MAX_IDEMPOTENCY_KEY_CHARS) {
-        throw new ValidationError(`idempotencyKey must be 1-${MAX_IDEMPOTENCY_KEY_CHARS} characters.`);
-      }
-      headers = { 'Idempotency-Key': key };
-    }
+    const options = keyOptions(params.idempotencyKey);
     const body = compact({
       source_job_id: params.sourceJobId,
       instruction,
@@ -438,8 +451,8 @@ export class Music {
       allow_tempo_change: params.allowTempoChange,
       display_name: params.displayName,
     });
-    return headers
-      ? this.client.post(`${V3}/revise`, body, { headers })
+    return options
+      ? this.client.post(`${V3}/revise`, body, options)
       : this.client.post(`${V3}/revise`, body);
   }
 
@@ -479,6 +492,7 @@ export class Music {
         display_name: params.displayName,
         allow_tempo_change: params.allowTempoChange,
       }),
+      keyOptions(params.idempotencyKey),
     );
   }
 
@@ -499,6 +513,7 @@ export class Music {
         cfg_scale: params.cfgScale,
         display_name: params.displayName,
       }),
+      keyOptions(params.idempotencyKey),
     );
   }
 
@@ -539,16 +554,21 @@ export class Music {
     const deadline = Date.now() + timeout;
 
     for (;;) {
-      const job = await this.getV3Job(jobId);
-      const status = String(job.status ?? '').toUpperCase();
-      if (status === 'COMPLETED') return job;
+      let job: MusicV3Job | undefined;
+      try {
+        job = await this.getV3Job(jobId);
+      } catch (err) {
+        if (!isTransient(err)) throw err; // a lost poll is not a failed job
+      }
+      const status = String(job?.status ?? '').toUpperCase();
+      if (job && status === 'COMPLETED') return job;
       if (status === 'FAILED' || status === 'ERROR' || status === 'CANCELLED' || status === 'CANCELED') {
-        throw new AudioPodError(`Music job ${jobId} ${status.toLowerCase()}: ${job.error_message || 'Unknown error'}`);
+        throw new AudioPodError(`Music job ${jobId} ${status.toLowerCase()}: ${job?.error_message || 'Unknown error'}`);
       }
       if (Date.now() >= deadline) {
         throw new AudioPodError(`Music job ${jobId} did not complete within ${timeout / 1000}s`);
       }
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, pollInterval)));
     }
   }
 }
