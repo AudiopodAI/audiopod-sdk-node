@@ -11,7 +11,6 @@
  *   audiopod transcribe meeting.mp3 --diarize --format srt
  *   audiopod stems track.wav --mode six
  *   audiopod clone reference.wav --name Narrator
- *   audiopod jobs job_abc123
  */
 
 import { promises as fs } from "node:fs";
@@ -127,6 +126,11 @@ async function downloadTo(url: string, dest: string): Promise<void> {
   await pipeline(Readable.fromWeb(res.body as never), createWriteStream(dest));
 }
 
+/** `url` for a link, `file` for a local path. */
+function sourceOf(source: string): { url: string } | { file: string } {
+  return /^https?:\/\//.test(source) ? { url: source } : { file: source };
+}
+
 async function makeClient(args: Args): Promise<AudioPod> {
   const apiKey = flagStr(args, "api-key") ?? (await loadApiKey());
   if (!apiKey) {
@@ -183,8 +187,10 @@ async function cmdMusic(args: Args): Promise<void> {
 
   const out = flagStr(args, "out");
   if (out) {
+    // Same id shapes `music.generate` accepts.
+    const created = job as { id?: number; job_id?: number; job?: { id: number } };
     const completed = await client.music.waitForCompletion(
-      typeof job.id === "string" ? Number(job.id) : (job.id as number),
+      created.id ?? created.job_id ?? created.job!.id,
       flagNum(args, "timeout", 600) * 1000,
     );
     const url = (completed as { output_url?: string }).output_url;
@@ -215,7 +221,8 @@ async function cmdTts(args: Args): Promise<void> {
   const out = flagStr(args, "out");
   if (out) {
     const completed = await client.voice.waitForCompletion(
-      job.id as number,
+      // The generate endpoint answers with `job_id`, not `id`.
+      job.id ?? (job as { job_id?: number }).job_id!,
       flagNum(args, "timeout", 300) * 1000,
     );
     const url = (completed as { output_url?: string }).output_url;
@@ -234,11 +241,14 @@ async function cmdTranscribe(args: Args): Promise<void> {
     process.exit(2);
   }
   const client = await makeClient(args);
-  const job = await client.transcription.create({
-    url: source,
+  const input = sourceOf(source);
+  const options = {
     language: flagStr(args, "lang"),
     speakerDiarization: flagBool(args, "diarize"),
-  });
+  };
+  const job = await ("file" in input
+    ? client.transcription.upload({ ...input, ...options })
+    : client.transcription.create({ ...input, ...options }));
   emit(args, job);
 }
 
@@ -258,7 +268,7 @@ async function cmdStems(args: Args): Promise<void> {
     mastering: "mastering",
   };
   const mode = modeMap[flagStr(args, "mode", "four") as string] ?? "four";
-  const job = await client.stems.extract({ url: source, mode });
+  const job = await client.stems.extract({ ...sourceOf(source), mode });
   emit(args, job);
 }
 
@@ -278,19 +288,6 @@ async function cmdClone(args: Args): Promise<void> {
     waitForReady: true,
   });
   emit(args, voice);
-}
-
-async function cmdJobs(args: Args): Promise<void> {
-  const id = args.positional[0];
-  if (!id) {
-    process.stderr.write("usage: audiopod jobs <job_id>\n");
-    process.exit(2);
-  }
-  const client = await makeClient(args);
-  // The base client exposes a generic GET — fall back to it for any job type.
-  type AnyClient = AudioPod & { get: <T>(path: string) => Promise<T> };
-  const result = await (client as AnyClient).get(`/api/v1/jobs/${id}`);
-  emit(args, result);
 }
 
 async function cmdAudiobook(args: Args): Promise<void> {
@@ -334,7 +331,6 @@ Commands:
   audiopod stems <file_or_url>       Separate stems.
   audiopod clone <ref.wav> --name N  Clone a voice.
   audiopod audiobook <file> --title  Produce an ACX audiobook.
-  audiopod jobs <job_id>             Look up a job.
 
 Global flags:
   --api-key KEY    Override the saved API key.
@@ -350,7 +346,6 @@ const COMMANDS: Record<string, (a: Args) => Promise<void>> = {
   stems: cmdStems,
   clone: cmdClone,
   audiobook: cmdAudiobook,
-  jobs: cmdJobs,
 };
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<void> {
@@ -361,7 +356,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   if (argv[0] === "--version" || argv[0] === "-v") {
     // Version is injected by tsup at build time via the package.json bundle.
     // For now read the running binary's process.env or fall back gracefully.
-    console.log(`audiopod ${process.env.AUDIOPOD_CLI_VERSION ?? "2.14.0"}`);
+    console.log(`audiopod ${process.env.AUDIOPOD_CLI_VERSION ?? "2.15.0"}`);
     return;
   }
 

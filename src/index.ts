@@ -85,6 +85,10 @@ export type {
   DenoiseParams,
   DenoiseJob,
 
+  // Media Converter
+  MediaConvertParams,
+  MediaConvertJob,
+
   // Speaker
   SpeakerDiarizeParams,
   SpeakerExtractParams,
@@ -175,4 +179,4 @@ export {
   ValidationError,
 } from './errors';
 
-export const VERSION = '2.14.0';
+export const VERSION = '2.15.0';

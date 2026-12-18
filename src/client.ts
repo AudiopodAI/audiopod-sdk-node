@@ -40,8 +40,9 @@ import { Audiobook } from "./resources/audiobook";
 import { Midi } from "./resources/midi";
 import { Podcast } from "./resources/podcast";
 import { Reader } from "./resources/reader";
+import { MediaConverter } from "./resources/media-converter";
 
-const VERSION = "2.14.0";
+const VERSION = "2.15.0";
 const DEFAULT_BASE_URL = "https://api.audiopod.ai";
 const DEFAULT_TIMEOUT = 60000;
 
@@ -110,7 +111,7 @@ export default class AudioPod {
   readonly speaker: Speaker;
   /** API wallet and billing */
   readonly wallet: Wallet;
-  /** Video generation (karaoke, music videos, lyric videos) */
+  /** @deprecated The API does not serve these routes; every method rejects. */
   readonly video: VideoResource;
   /** Automated audiobook production (manuscript → ACX package) */
   readonly audiobook: Audiobook;
@@ -120,6 +121,8 @@ export default class AudioPod {
   readonly podcast: Podcast;
   /** Audio reader (article URL or text → narrated audio + embeddable player) */
   readonly reader: Reader;
+  /** Audio and video format conversion */
+  readonly mediaConverter: MediaConverter;
 
   constructor(options: AudioPodOptions = {}) {
     this._apiKey = options.apiKey || process.env.AUDIOPOD_API_KEY || "";
@@ -180,6 +183,7 @@ export default class AudioPod {
     this.midi = new Midi(this);
     this.podcast = new Podcast(this);
     this.reader = new Reader(this);
+    this.mediaConverter = new MediaConverter(this);
   }
 
   /** @internal Resend a request that failed transiently, if that is safe. */

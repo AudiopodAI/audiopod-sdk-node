@@ -24,6 +24,7 @@ console.log(job.id, job.status);
 | Audio to MIDI | `client.midi.transcribe({...})` | [MIDI](https://docs.audiopod.ai/quickstarts/audio-to-midi) |
 | Music generation | `client.music.generate({...})` | [music](https://docs.audiopod.ai/quickstarts/music) |
 | Noise reduction | `client.denoiser.denoise({...})` | [noise reduction](https://docs.audiopod.ai/quickstarts/noise-reduction) |
+| Audio and video format conversion | `client.mediaConverter.convert({...})` | [media converter](https://docs.audiopod.ai/guides/media-converter) |
 | Speaker separation (one audio file per speaker) | `client.speaker.extract({...})` | [speakers](https://docs.audiopod.ai/api-reference/speaker-separation) |
 
 **Billing:** API-key requests are paid from a prepaid USD **API wallet** first
@@ -314,6 +315,10 @@ const timeline = await client.speaker.identify({ file: "./interview.wav", numSpe
 ## Other Audio Services
 
 ```typescript
+// Format conversion (audio or video in; an audio format pulls the sound out of a video)
+const converted = await client.mediaConverter.convert({ file: "./clip.mov", outputFormat: "mp3" });
+console.log(converted.download_url);
+
 // Noise reduction
 const clean = await client.denoiser.denoise({ file: "./noisy.wav" });
 

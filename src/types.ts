@@ -872,6 +872,33 @@ export interface DenoiseJob {
   display_name?: string;
 }
 
+// Media Converter Types
+export interface MediaConvertParams {
+  file?: string;
+  url?: string;
+  /** Target format, e.g. "mp3", "wav", "flac", "mp4". An audio format extracts the sound from a video. */
+  outputFormat: string;
+  audioQuality?: "low" | "medium" | "high" | "very_high";
+  /** Output height, e.g. "720p" or "1080p". */
+  videoQuality?: string;
+  /** Keep only the part from this second on. */
+  startTime?: number;
+  /** Keep only the part up to this second. */
+  endTime?: number;
+}
+
+export interface MediaConvertJob {
+  id: number;
+  status: JobStatus;
+  output_format: string;
+  download_url?: string | null;
+  output_size?: number | null;
+  output_duration?: number | null;
+  error_message?: string | null;
+  created_at?: string;
+  completed_at?: string | null;
+}
+
 // Speaker Types
 export type SpeakerJobType = "diarization" | "extraction";
 
