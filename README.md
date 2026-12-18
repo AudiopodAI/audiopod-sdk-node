@@ -24,7 +24,7 @@ console.log(job.id, job.status);
 | Audio to MIDI | `client.midi.transcribe({...})` | [MIDI](https://docs.audiopod.ai/quickstarts/audio-to-midi) |
 | Music generation | `client.music.generate({...})` | [music](https://docs.audiopod.ai/quickstarts/music) |
 | Noise reduction | `client.denoiser.denoise({...})` | [noise reduction](https://docs.audiopod.ai/quickstarts/noise-reduction) |
-| Speaker separation | `client.speaker.diarize({...})` | [speakers](https://docs.audiopod.ai/api-reference/speaker-separation) |
+| Speaker separation (one audio file per speaker) | `client.speaker.extract({...})` | [speakers](https://docs.audiopod.ai/api-reference/speaker-separation) |
 
 **Billing:** API-key requests are paid from a prepaid USD **API wallet** first
 and, when it can't cover a job, from your account's plan or pay-as-you-go
@@ -292,12 +292,28 @@ Premium-accuracy transcription and real-time WebSocket streaming
 (`client.transcription.stream(...)`) are also supported — see
 [Speech-to-Text](https://docs.audiopod.ai/api-reference/speech-to-text).
 
+## Speaker Separation
+
+```typescript
+// One audio file per speaker. numSpeakers is optional: leave it out to detect
+// the count, or pass minSpeakers / maxSpeakers if you only know a range.
+const job = await client.speaker.extract({
+  file: "./interview.wav",
+  numSpeakers: 2,
+  overlapMode: "separate", // or "duplicate" / "exclusive": what to do with crosstalk
+});
+const done = await client.speaker.waitForCompletion(job.id);
+for (const speaker of done.result?.speakers ?? []) {
+  console.log(speaker.label, speaker.download_url);
+}
+
+// Who spoke when, without audio files
+const timeline = await client.speaker.identify({ file: "./interview.wav", numSpeakers: 2 });
+```
+
 ## Other Audio Services
 
 ```typescript
-// Speaker separation / diarization
-const speakers = await client.speaker.diarize({ url: "https://example.com/interview.wav" });
-
 // Noise reduction
 const clean = await client.denoiser.denoise({ file: "./noisy.wav" });
 

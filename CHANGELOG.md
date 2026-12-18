@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.15.0 — 2026-12-18
+
+### Added — speaker extraction (PLAT-4799)
+
+- `speaker.extract({ file or url, numSpeakers, minSpeakers, maxSpeakers,
+  overlapMode })` splits a recording into one audio file per speaker.
+  `overlapMode` is `"separate"`, `"duplicate"` or `"exclusive"`. Anything you
+  leave out is not sent. `speaker.waitForCompletion(job.id)` returns the job
+  with `result.speakers[].download_url`.
+
+### Fixed
+
+- A failed speaker job now throws with the server's reason instead of
+  "Unknown error".
+- CLI: `audiopod transcribe` and `audiopod stems` sent a local path as if it
+  were a URL; they now upload the file.
+- CLI: `audiopod transcribe` ignored `--format` and `--out`. It now waits and
+  prints or saves the transcript as `text` (default), `srt`, `vtt` or `json`.
+- CLI: `audiopod stems --mode sixteen` ran 4 stems. It now runs 16, and an
+  unknown mode is an error.
+- CLI: `audiopod tts --out` and `audiopod music --out` polled a job id of
+  `undefined`.
+
+### Removed
+
+- CLI: `audiopod jobs`. It called `/api/v1/jobs/{id}`, which the API does not
+  serve. Use the resource's `get(id)` instead.
+
 ## 2.14.0 — 2026-12-14
 
 ### Changed — safer requests and polling (PLAT-4805)
