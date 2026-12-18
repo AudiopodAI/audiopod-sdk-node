@@ -237,7 +237,20 @@ async function cmdTts(args: Args): Promise<void> {
 async function cmdTranscribe(args: Args): Promise<void> {
   const source = args.positional[0];
   if (!source) {
-    process.stderr.write("usage: audiopod transcribe <file_or_url>\n");
+    process.stderr.write(
+      "usage: audiopod transcribe <file_or_url> [--format text|srt|vtt|json] [--out FILE]\n",
+    );
+    process.exit(2);
+  }
+  const formatMap: Record<string, "txt" | "srt" | "vtt" | "json"> = {
+    text: "txt",
+    srt: "srt",
+    vtt: "vtt",
+    json: "json",
+  };
+  const format = formatMap[String(args.flags.format ?? "text")];
+  if (!format) {
+    process.stderr.write(`Unknown format: ${args.flags.format}. Use text, srt, vtt or json.\n`);
     process.exit(2);
   }
   const client = await makeClient(args);
@@ -249,7 +262,17 @@ async function cmdTranscribe(args: Args): Promise<void> {
   const job = await ("file" in input
     ? client.transcription.upload({ ...input, ...options })
     : client.transcription.create({ ...input, ...options }));
-  emit(args, job);
+  const jobId = job.id ?? job.job_id!;
+  await client.transcription.waitForCompletion(jobId, flagNum(args, "timeout", 900) * 1000);
+  const transcript = await client.transcription.getTranscript(jobId, format);
+  const text = typeof transcript === "string" ? transcript : JSON.stringify(transcript, null, 2);
+  const out = flagStr(args, "out");
+  if (out) {
+    await fs.writeFile(out, text, "utf8");
+    console.log(`Saved ${out}`);
+  } else {
+    console.log(text);
+  }
 }
 
 async function cmdStems(args: Args): Promise<void> {
@@ -258,16 +281,21 @@ async function cmdStems(args: Args): Promise<void> {
     process.stderr.write("usage: audiopod stems <file_or_url> [--mode two|four|six|sixteen]\n");
     process.exit(2);
   }
-  const client = await makeClient(args);
   const modeMap: Record<string, StemMode> = {
     two: "two",
     four: "four",
     six: "six",
+    sixteen: "mastering",
     producer: "producer",
     studio: "studio",
     mastering: "mastering",
   };
-  const mode = modeMap[flagStr(args, "mode", "four") as string] ?? "four";
+  const mode = modeMap[String(args.flags.mode ?? "four")];
+  if (!mode) {
+    process.stderr.write(`Unknown mode: ${args.flags.mode}. Use two, four, six or sixteen.\n`);
+    process.exit(2);
+  }
+  const client = await makeClient(args);
   const job = await client.stems.extract({ ...sourceOf(source), mode });
   emit(args, job);
 }

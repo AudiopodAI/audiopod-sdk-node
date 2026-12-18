@@ -40,7 +40,6 @@ import { Audiobook } from "./resources/audiobook";
 import { Midi } from "./resources/midi";
 import { Podcast } from "./resources/podcast";
 import { Reader } from "./resources/reader";
-import { MediaConverter } from "./resources/media-converter";
 
 const VERSION = "2.15.0";
 const DEFAULT_BASE_URL = "https://api.audiopod.ai";
@@ -121,8 +120,6 @@ export default class AudioPod {
   readonly podcast: Podcast;
   /** Audio reader (article URL or text → narrated audio + embeddable player) */
   readonly reader: Reader;
-  /** Audio and video format conversion */
-  readonly mediaConverter: MediaConverter;
 
   constructor(options: AudioPodOptions = {}) {
     this._apiKey = options.apiKey || process.env.AUDIOPOD_API_KEY || "";
@@ -183,7 +180,6 @@ export default class AudioPod {
     this.midi = new Midi(this);
     this.podcast = new Podcast(this);
     this.reader = new Reader(this);
-    this.mediaConverter = new MediaConverter(this);
   }
 
   /** @internal Resend a request that failed transiently, if that is safe. */

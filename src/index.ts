@@ -85,10 +85,6 @@ export type {
   DenoiseParams,
   DenoiseJob,
 
-  // Media Converter
-  MediaConvertParams,
-  MediaConvertJob,
-
   // Speaker
   SpeakerDiarizeParams,
   SpeakerExtractParams,
