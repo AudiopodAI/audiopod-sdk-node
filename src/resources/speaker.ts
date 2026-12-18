@@ -4,7 +4,7 @@
 
 import type AudioPod from '../client';
 import { pollDelayMs } from '../http';
-import type { SpeakerDiarizeParams, SpeakerJob, PaginationParams } from '../types';
+import type { SpeakerDiarizeParams, SpeakerExtractParams, SpeakerJob, PaginationParams } from '../types';
 
 const POLL_INTERVAL = 3000;
 const DEFAULT_TIMEOUT = 600000; // 10 minutes
@@ -13,7 +13,8 @@ export class Speaker {
   constructor(private client: AudioPod) {}
 
   /**
-   * Create a speaker diarization job
+   * Create a speaker diarization job: who spoke when, no audio files. Use
+   * {@link Speaker.extract} for one audio file per speaker.
    * 
    * @example
    * ```typescript
@@ -36,6 +37,40 @@ export class Speaker {
       params.numSpeakers != null
         ? `/api/v1/speaker/diarize?num_speakers=${encodeURIComponent(params.numSpeakers)}`
         : '/api/v1/speaker/diarize';
+
+    if (params.file) {
+      return this.client.upload(endpoint, params.file, 'file');
+    }
+
+    if (params.url) {
+      return this.client.postForm(endpoint, { url: params.url });
+    }
+
+    throw new Error('Either file or url must be provided');
+  }
+
+  /**
+   * Split a recording into one audio file per speaker. Returns the job at
+   * once; `waitForCompletion` returns it with its download links.
+   *
+   * @example
+   * ```typescript
+   * const job = await client.speaker.extract({ file: './interview.mp3', numSpeakers: 2 });
+   * const done = await client.speaker.waitForCompletion(job.id);
+   * for (const speaker of done.result?.speakers ?? []) {
+   *   console.log(speaker.label, speaker.download_url);
+   * }
+   * ```
+   */
+  async extract(params: SpeakerExtractParams): Promise<SpeakerJob> {
+    // As on diarize, the API reads the speaker counts from the query string.
+    const query = new URLSearchParams();
+    if (params.numSpeakers != null) query.set('num_speakers', String(params.numSpeakers));
+    if (params.minSpeakers != null) query.set('min_speakers', String(params.minSpeakers));
+    if (params.maxSpeakers != null) query.set('max_speakers', String(params.maxSpeakers));
+    if (params.overlapMode != null) query.set('overlap_mode', params.overlapMode);
+    const suffix = query.toString();
+    const endpoint = `/api/v1/speaker/extract${suffix ? `?${suffix}` : ''}`;
 
     if (params.file) {
       return this.client.upload(endpoint, params.file, 'file');
@@ -88,7 +123,7 @@ export class Speaker {
       }
 
       if (job.status === 'FAILED') {
-        throw new Error(`Speaker processing failed: ${job.error_message || 'Unknown error'}`);
+        throw new Error(`Speaker processing failed: ${job.error || job.error_message || 'Unknown error'}`);
       }
 
       await new Promise((resolve) => setTimeout(resolve, pollDelayMs(job, POLL_INTERVAL)));

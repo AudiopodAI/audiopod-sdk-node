@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.15.0 — 2026-12-18
+
+### Added — speaker extraction (PLAT-4799)
+
+- `speaker.extract({ file or url, numSpeakers, minSpeakers, maxSpeakers,
+  overlapMode })` splits a recording into one audio file per speaker.
+  `overlapMode` is `"separate"`, `"duplicate"` or `"exclusive"`. Anything you
+  leave out is not sent. `speaker.waitForCompletion(job.id)` returns the job
+  with `result.speakers[].download_url`.
+
+### Fixed
+
+- A failed speaker job now throws with the server's reason instead of
+  "Unknown error".
+
 ## 2.14.0 — 2026-12-14
 
 ### Changed — safer requests and polling (PLAT-4805)

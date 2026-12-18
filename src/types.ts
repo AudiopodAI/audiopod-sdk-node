@@ -881,6 +881,33 @@ export interface SpeakerDiarizeParams {
   numSpeakers?: number;
 }
 
+/**
+ * What to do where people talk at once: `separate` isolates each voice,
+ * `duplicate` leaves the overlap in every track it belongs to, `exclusive`
+ * keeps it only in the main speaker's track.
+ */
+export type SpeakerOverlapMode = "separate" | "duplicate" | "exclusive";
+
+export interface SpeakerExtractParams {
+  file?: string;
+  url?: string;
+  /** Exact number of speakers, if you know it (auto-detected if omitted). */
+  numSpeakers?: number;
+  /** Fewest speakers to expect; ignored when `numSpeakers` is set. */
+  minSpeakers?: number;
+  /** Most speakers to expect; ignored when `numSpeakers` is set. */
+  maxSpeakers?: number;
+  /** Omit for the server default. */
+  overlapMode?: SpeakerOverlapMode;
+}
+
+/** One separated speaker in a completed extraction job. */
+export interface SpeakerTrack {
+  label: string;
+  download_url?: string | null;
+  [key: string]: any;
+}
+
 export interface SpeakerSegment {
   speaker: string;
   start: number;
@@ -894,8 +921,12 @@ export interface SpeakerJob {
   num_speakers?: number;
   speakers?: string[];
   segments?: SpeakerSegment[];
+  /** Job output once `COMPLETED`; `extract` jobs have one `speakers` entry per speaker. */
+  result?: { speakers?: SpeakerTrack[]; [key: string]: any } | null;
   output_path?: string;
   output_url?: string;
+  /** Why the job failed. */
+  error?: string | null;
   error_message?: string;
   created_at?: string;
   completed_at?: string;

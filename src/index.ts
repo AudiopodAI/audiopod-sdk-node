@@ -87,6 +87,9 @@ export type {
 
   // Speaker
   SpeakerDiarizeParams,
+  SpeakerExtractParams,
+  SpeakerOverlapMode,
+  SpeakerTrack,
   SpeakerJob,
 
   // Wallet

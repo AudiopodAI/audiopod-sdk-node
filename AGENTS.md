@@ -50,7 +50,8 @@ npm install audiopod
 | Audio to MIDI | `client.midi.transcribe({ file })` (waits) → `merged_midi_url` |
 | Music generation | `client.music.generate({ prompt, duration: 60 })` (waits) → `output_url` |
 | Noise reduction | `client.denoiser.denoise({ file or url })` (waits) → `output_url` |
-| Speaker separation | `client.speaker.diarize({ file or url })` |
+| Speaker separation (one audio file per speaker) | `client.speaker.extract({ file or url, numSpeakers: 2 })`, then `client.speaker.waitForCompletion(job.id)` → `result.speakers[i].download_url` |
+| Who spoke when (no audio files) | `client.speaker.identify({ file or url, numSpeakers: 2 })` (waits) |
 
 Every method is typed; check the parameter interface in `dist/index.d.ts`
 before writing the call.
