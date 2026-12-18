@@ -13,7 +13,7 @@
     }
   },
   "bin": {
-    "audiopod": "./dist/cli.js"
+    "audiopod": "dist/cli.js"
   },
   "files": [
     "dist",
